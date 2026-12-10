@@ -1,0 +1,58 @@
+name: LearnHarness iOS
+
+# Builds only on version tags and manual runs, to save macOS minutes.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish, for example 0.1.0"
+        required: true
+      publish:
+        description: "Publish to learnharness-releases. Turn off for a build-only check."
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Pick version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then V="$INPUT_VERSION"
+          else V="${GITHUB_REF_NAME#v}"; fi
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+          echo "BUILD=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+
+      - name: Select newest stable Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build IPA
+        run: app/scripts/build_ipa.sh "$VERSION" "$BUILD"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: LearnHarness-${{ env.VERSION }}-${{ env.BUILD }}
+          path: app/build/LearnHarness-*.ipa
+          retention-days: 14
+
+      - name: Publish to learnharness-releases
+        if: github.event_name == 'push' || inputs.publish
+        env:
+          RELEASES_DEPLOY_KEY: ${{ secrets.RELEASES_DEPLOY_KEY }}
+        run: app/scripts/publish.sh
