@@ -32,6 +32,11 @@ final class WebViewController: UIViewController {
         let contentController = WKUserContentController()
         contentController.add(WeakScriptHandler(self), name: "lhPageColor")
         contentController.addUserScript(WKUserScript(
+            source: Self.mobileLoaderScript,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
+        contentController.addUserScript(WKUserScript(
             source: Self.pageColorScript,
             injectionTime: .atDocumentEnd,
             forMainFrameOnly: true
@@ -222,6 +227,29 @@ final class WebViewController: UIViewController {
     private func openOutside(_ url: URL) {
         UIApplication.shared.open(url)
     }
+
+    // MARK: Phone layout
+
+    /// LearnHarness has no phone layout of its own. The fixes live on the
+    /// server in /lh-mobile.js, so they can change without a new IPA. Only
+    /// the sidebar preference is set here: React reads it right after the
+    /// page loads, before an external script could run. Before the viewport
+    /// meta tag is parsed, innerWidth is 980, so this checks the screen.
+    private static let mobileLoaderScript = """
+    (function () {
+      if (Math.min(screen.width, screen.height) < 700) {
+        try { localStorage.setItem('lh:sidebar-open', '0'); } catch (e) {}
+      }
+      function add() {
+        var s = document.createElement('script');
+        s.src = '/lh-mobile.js';
+        s.async = true;
+        document.head.appendChild(s);
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add);
+      else add();
+    })();
+    """
 
     // MARK: Page color
 

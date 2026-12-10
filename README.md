@@ -6,6 +6,8 @@ The app has no LearnHarness code in it.
 
 ## What the app adds over a home screen web clip
 
+- Phone layout: LearnHarness has none, and its sidebar takes most of a phone's width. On every page the app loads `/lh-mobile.js` from the server, if the server has one. The file keeps the sidebar closed on load, makes it slide over the page and closes it after you pick a session. It lives on the server, so a fix needs no new IPA.
+
 - Dictation: the microphone is granted to the server's own pages without asking each time.
 - Downloads, such as "Export as Markdown", open the share sheet.
 - Links to other sites open in Safari. Pages the server opens in a new window open in a sheet with a Done button.
